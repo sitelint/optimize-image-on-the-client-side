@@ -1,7 +1,7 @@
 import '@ungap/global-this';
 import 'jquery';
 
-import type { ICanvasCompressOptions } from './interfaces/optimize-image-on-the-client-side.interfaces';
+import { compressFiles } from './core/image-compression';
 import { CommonUtilities } from './utilities/common.utilities';
 
 export class OptimizeImage {
@@ -81,47 +81,6 @@ export class OptimizeImage {
     busyElement?.remove();
   }
 
-  private async compressImage(file: File, { quality = 1, type = file.type }): Promise<File | null> {
-    let imageBitmap: ImageBitmap;
-
-    try {
-      imageBitmap = await globalThis.createImageBitmap(file);
-    } catch (_) {
-      return Promise.resolve(null);
-    }
-
-    const canvas: HTMLCanvasElement = document.createElement('canvas');
-
-    canvas.width = imageBitmap.width;
-    canvas.height = imageBitmap.height;
-
-    const context: CanvasRenderingContext2D | null = canvas.getContext('2d');
-
-    if (context === null) {
-      return Promise.resolve(null);
-    }
-
-    context.drawImage(imageBitmap, 0, 0);
-
-    let blob: Blob | null;
-
-    try {
-      blob = await new Promise((resolve: BlobCallback): void => {
-        canvas.toBlob(resolve, type, quality);
-      });
-    } catch (_) {
-      return Promise.resolve(null);
-    }
-
-    if (blob === null) {
-      return Promise.resolve(null);
-    }
-
-    return new File([blob], file.name, {
-      type: blob.type
-    });
-  }
-
   private redispatchEvent(event: Event, target: EventTarget): void {
     const eventTarget: HTMLInputElement = target as HTMLInputElement;
 
@@ -175,12 +134,6 @@ export class OptimizeImage {
     // Note: this prevent from showing busy indicator if compression takes < 1s
     this.timeoutId = Number(globalThis.setTimeout(this.enableBusyIndicator.bind(this), 1000));
 
-    const allowedImagesType: string[] = [
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ];
-
     const customElement = (element: Element): boolean => {
       return element === event.target;
     };
@@ -191,41 +144,21 @@ export class OptimizeImage {
       isCustomInput = this.customInputElements.find(customElement);
 
       if (typeof isCustomInput === 'undefined') {
+        this.disableBusyIndicator();
+
         return;
       }
     }
 
     const dataTransfer: DataTransfer = new DataTransfer();
-    const defaultCompressOptions: ICanvasCompressOptions = {
+    const compressedFiles: File[] = await compressFiles(Array.from(files), {
       quality: this.quality,
-      type: 'image/jpeg'
-    };
+      skipAnimated: true
+    });
 
-    const processFile = async (file: File): Promise<void> => {
-      if (file.type.startsWith('image') === false || allowedImagesType.includes(file.type) === false) {
-        dataTransfer.items.add(file);
-
-        return;
-      }
-
-      const compressOptions: ICanvasCompressOptions = Object.assign(defaultCompressOptions, {
-        type: file.type
-      });
-
-      const compressedFile: File | null = await this.compressImage(file, compressOptions);
-
-      if (compressedFile instanceof File) {
-        if (compressedFile.size < file.size) {
-          dataTransfer.items.add(compressedFile);
-        } else {
-          dataTransfer.items.add(file);
-        }
-      }
-    };
-
-    for (let i = 0, totalFiles: number = files.length; i < totalFiles; i += 1) {
-      await processFile(files[i]);
-    }
+    compressedFiles.forEach((file: File): void => {
+      dataTransfer.items.add(file);
+    });
 
     (event.target as HTMLInputElement).files = dataTransfer.files;
 

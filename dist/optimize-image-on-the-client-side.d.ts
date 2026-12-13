@@ -13,7 +13,6 @@ export declare class OptimizeImage {
     private createCSS;
     private enableBusyIndicator;
     private disableBusyIndicator;
-    private compressImage;
     private redispatchEvent;
     private processImages;
     private handlejQueryChangeEvent;

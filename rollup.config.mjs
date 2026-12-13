@@ -13,7 +13,35 @@ import { visualizer } from 'rollup-plugin-visualizer';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const config = {
+const createPlugins = () => [
+  html({
+    include: '**/*.html'
+  }),
+  commonjs({
+    // if true then uses of `global` won't be dealt with by this plugin
+    ignoreGlobal: false, // Default: false
+
+    /*
+     * non-CommonJS modules will be ignored, but you can also
+     * specifically include/exclude them
+     */
+    include: ['./index.js', 'node_modules/**'], // Default: undefined
+
+    // if false then skip sourceMap generation for each module
+    sourceMap: false // Default: true
+  }),
+  resolve({
+    preferBuiltins: true
+  }),
+  esbuild({
+    minify: process.env.BUILD === 'production',
+    target: 'esnext',
+    tsconfig: path.join(__dirname, 'tsconfig.json')
+  }),
+  json()
+];
+
+const mainConfig = {
   input: 'src/optimize-image-on-the-client-side.ts',
   output: [
     {
@@ -26,39 +54,29 @@ const config = {
       format: 'es'
     }
   ],
-  plugins: [
-    html({
-      include: '**/*.html'
-    }),
-    commonjs({
-      // if true then uses of `global` won't be dealt with by this plugin
-      ignoreGlobal: false, // Default: false
+  plugins: createPlugins()
+};
 
-      /*
-       * non-CommonJS modules will be ignored, but you can also
-       * specifically include/exclude files
-       */
-      include: ['./index.js', 'node_modules/**'], // Default: undefined
-
-      // if false then skip sourceMap generation for CommonJS modules
-      sourceMap: false // Default: true
-    }),
-    resolve({
-      preferBuiltins: true
-    }),
-    esbuild({
-      minify: process.env.BUILD === 'production',
-      target: 'esnext',
-      tsconfig: path.join(__dirname, 'tsconfig.json')
-    }),
-    json()
-  ]
+const coreConfig = {
+  input: 'src/core/index.ts',
+  output: [
+    {
+      file: './dist/core/optimize-image-core.js',
+      format: 'umd',
+      name: 'sitelintOptimizeImageCore'
+    },
+    {
+      file: './dist/core/optimize-image-core.mjs',
+      format: 'es'
+    }
+  ],
+  plugins: createPlugins()
 };
 
 if (process.env.BUILD === 'development') {
-  config.plugins.push(visualizer({
+  mainConfig.plugins.push(visualizer({
     filename: './stats/stats.html'
   }));
 }
 
-export default config;
+export default [mainConfig, coreConfig];

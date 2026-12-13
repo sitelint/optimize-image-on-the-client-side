@@ -61,6 +61,25 @@ const optimizeImage = new OptimizeImage();
 optimizeImage.quality = 0.85;
 ```
 
+### Core API
+
+When the host application already handles file inputs, use the side-effect-free
+core entry instead of `install()`:
+
+```TypeScript
+import { compressFiles } from '@sitelintcode/optimize-image-on-the-client-side/core';
+
+const compressedFiles: File[] = await compressFiles(fileList, {
+  quality: 0.75
+});
+```
+
+The core keeps the original file when it is unsupported, animated, cannot be
+decoded, or the compressed result would be larger. JPEG, PNG and WebP are
+supported. Animated PNG and WebP are detected and skipped.
+
+The UMD core build exposes `window.sitelintOptimizeImageCore`.
+
 ## Browser environment
 
 ```HTML
